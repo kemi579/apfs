@@ -109,7 +109,7 @@ func spawn_entities() -> void:
 				_spawn_interactable(s, pos)
 
 func _spawn_npc(script: GDScript, props: Dictionary, pos: Vector3, role: String):
-	var npc := script.new()
+	var npc = script.new()
 	var p := props.duplicate()
 	p["role"] = role
 	npc.setup(p)
