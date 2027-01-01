@@ -23,6 +23,17 @@ def main() -> None:
         sel = lines[:20]
     sel = sel[:50]
 
+    dedup = []
+    for line in sel:
+        if dedup and dedup[-1][0] == line:
+            dedup[-1] = (line, dedup[-1][1] + 1)
+        else:
+            dedup.append((line, 1))
+    sel = [
+        line if count == 1 else line[:80] + " (x" + str(count) + ")"
+        for line, count in dedup
+    ]
+
     try:
         with open(CACHE, errors="replace") as f:
             cache = f.read()

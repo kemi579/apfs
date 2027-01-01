@@ -30,7 +30,6 @@ const LAYER_FRIEND := 4
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	up_direction = Vector3.UP
-	slope_stop_min_velocity = 0.0
 	var layer := LAYER_FRIEND
 	match team:
 		"player": layer = LAYER_PLAYER
