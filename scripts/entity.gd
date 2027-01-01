@@ -230,7 +230,7 @@ func _on_death() -> void:
 
 # ---------------------------------------------------------------- движение
 
-func move_toward(target_pos: Vector3, speed: float, delta: float) -> void:
+func walk_to(target_pos: Vector3, speed: float, delta: float) -> void:
 	var to := target_pos - global_position
 	to.y = 0.0
 	var dist := to.length()
@@ -242,7 +242,7 @@ func move_toward(target_pos: Vector3, speed: float, delta: float) -> void:
 	move_and_slide()
 	_face(dir)
 
-func move_dir(dir: Vector3, speed: float) -> void:
+func walk_dir(dir: Vector3, speed: float) -> void:
 	var d := dir
 	d.y = 0.0
 	if d.length_squared() < 0.0001:

@@ -36,7 +36,7 @@ func _tick_physics(delta: float) -> void:
 	if target != null:
 		var dist := distance_to_other(target)
 		if dist > 2.2:
-			move_toward(target.global_position, move_speed, delta)
+			walk_to(target.global_position, move_speed, delta)
 		else:
 			velocity = Vector3.ZERO
 			_face(target.global_position - global_position)
@@ -78,7 +78,7 @@ func _follow_player(delta: float) -> void:
 	var offset := Vector3(cos(ang) * 2.6, 0.0, sin(ang) * 2.6)
 	var goal := p.global_position + offset
 	if global_position.distance_to(goal) > 2.2:
-		move_toward(goal, move_speed, delta)
+		walk_to(goal, move_speed, delta)
 	else:
 		velocity = Vector3.ZERO
 		_face(p.global_position - global_position)

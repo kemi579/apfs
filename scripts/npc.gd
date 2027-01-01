@@ -59,7 +59,7 @@ func _tick_physics(delta: float) -> void:
 		_has_wander = false
 		velocity = Vector3.ZERO
 		return
-	move_toward(_wander_target, move_speed, delta)
+	walk_to(_wander_target, move_speed, delta)
 
 func get_interact_label() -> String:
 	match role:

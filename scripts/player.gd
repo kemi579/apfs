@@ -98,7 +98,7 @@ func _tick_physics(delta: float) -> void:
 	if attack_target != null and is_instance_valid(attack_target) and not attack_target.dead:
 		var dist := distance_to_other(attack_target)
 		if dist > ATTACK_RANGE * 0.85:
-			move_toward(attack_target.global_position, move_speed * (0.55 if blocking else 1.0), delta)
+			walk_to(attack_target.global_position, move_speed * (0.55 if blocking else 1.0), delta)
 		else:
 			velocity = Vector3.ZERO
 			_face(attack_target.global_position - global_position)
@@ -111,7 +111,7 @@ func _tick_physics(delta: float) -> void:
 			has_target_point = false
 			velocity = Vector3.ZERO
 		else:
-			move_toward(target_point, move_speed * (0.55 if blocking else 1.0), delta)
+			walk_to(target_point, move_speed * (0.55 if blocking else 1.0), delta)
 		return
 
 	velocity = Vector3.ZERO

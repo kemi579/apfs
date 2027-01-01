@@ -110,7 +110,7 @@ func _acquire_target() -> void:
 func _melee_behavior(dist: float, delta: float) -> void:
 	var range := float(stats.get("attack_range", 2.2))
 	if dist > range:
-		move_toward(target.global_position, move_speed, delta)
+		walk_to(target.global_position, move_speed, delta)
 	elif attack_cd <= 0.0:
 		attack_cd = float(stats.get("attack_cooldown", 1.2))
 		play_swing()
@@ -121,9 +121,9 @@ func _archer_behavior(dist: float, delta: float) -> void:
 	var range := float(stats.get("attack_range", 14.0))
 	if dist < 7.0:
 		var away := (global_position - target.global_position).normalized()
-		move_dir(away, move_speed, delta)
+		walk_dir(away, move_speed)
 	elif dist > range:
-		move_toward(target.global_position, move_speed, delta)
+		walk_to(target.global_position, move_speed, delta)
 	elif attack_cd <= 0.0:
 		attack_cd = float(stats.get("attack_cooldown", 2.2))
 		play_swing()
@@ -166,7 +166,7 @@ func _patrol(delta: float) -> void:
 		has_patrol_target = false
 		velocity = Vector3.ZERO
 		return
-	move_toward(patrol_target, move_speed * 0.4, delta)
+	walk_to(patrol_target, move_speed * 0.4, delta)
 
 func _on_death() -> void:
 	var g := int(stats.get("gold", 0))
