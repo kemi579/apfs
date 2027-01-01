@@ -56,32 +56,26 @@ jobs:
         env:
           KNIGHT_AUTOTEST: "1"
         run: |
-          timeout 150 godot --headless --audio-driver Dummy --path . -- ++autotest > /tmp/smoke.log 2>&1
+          set +e +o pipefail
+          timeout -k 20 150 godot --headless --audio-driver Dummy --path . -- ++autotest > /tmp/smoke.log 2>&1
           code=$?
           echo "godot exit code: $code"
           echo "---- AUTOTEST progress ----"
-          grep -E "AUTOTEST" /tmp/smoke.log || true
-          echo "---- script errors ----"
-          grep -nE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index|USER ERROR" /tmp/smoke.log || true
+          grep -E "AUTOTEST" /tmp/smoke.log || echo "(no AUTOTEST lines)"
+          echo "---- errors ----"
+          grep -nE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index|USER ERROR" /tmp/smoke.log || echo "(no error lines)"
           echo "---- tail ----"
-          tail -20 /tmp/smoke.log || true
-          cp /tmp/smoke.log ./smoke.log || true
+          tail -25 /tmp/smoke.log || true
+          cp /tmp/smoke.log ./smoke.log
           status=0
-          if [ "$code" != "0" ]; then
-            echo "Smoke test FAILED: game exited with $code"
-            status=1
-          fi
-          if ! grep -q "AUTOTEST_DONE" /tmp/smoke.log; then
-            echo "Smoke test FAILED: autotest did not finish"
-            status=1
-          fi
-          if grep -qE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index" /tmp/smoke.log; then
-            echo "Smoke test FAILED: script errors found"
-            status=1
-          fi
+          if [ "$code" != "0" ]; then echo "FAILED: game exited with $code"; status=1; fi
+          grep -q "AUTOTEST_DONE" /tmp/smoke.log || { echo "FAILED: no AUTOTEST_DONE"; status=1; }
+          grep -qE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index" /tmp/smoke.log && { echo "FAILED: script errors found"; status=1; }
           if [ "$status" != "0" ]; then
-            grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index|ERROR:" /tmp/smoke.log | head -10 | while IFS= read -r line; do echo "::error title=Godot smoke::${line:0:480}"; done || true
-            grep -E "AUTOTEST" /tmp/smoke.log | head -10 | while IFS= read -r line; do echo "::warning title=Autotest progress::${line:0:400}"; done || true
+            n=0
+            while IFS= read -r line && [ "$n" -lt 9 ]; do echo "::error title=smoke tail::${line:0:480}"; n=$((n+1)); done < <(tail -9 /tmp/smoke.log)
+            m=0
+            while IFS= read -r line && [ "$m" -lt 9 ]; do echo "::warning title=smoke error::${line:0:480}"; m=$((m+1)); done < <(grep -E "SCRIPT ERROR|ERROR:" /tmp/smoke.log)
           fi
           exit $status
       - name: Upload smoke log
