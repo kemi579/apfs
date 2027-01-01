@@ -1,0 +1,10 @@
+# Godot
+.godot/
+*.translation
+export_cfg/
+
+# Сборки
+build/
+*.zip
+*.exe
+*.pck

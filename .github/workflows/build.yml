@@ -1,0 +1,90 @@
+name: Build game
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.4-stable
+  GODOT_BINARY: Godot_v4.4-stable_linux.x86_64
+
+jobs:
+  build-windows:
+    name: Build Windows (ZIP artifact)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Godot editor and export templates
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/bin/godot
+            /tmp/godot
+            /tmp/tpl
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot editor
+        run: |
+          mkdir -p /tmp/godot
+          cd /tmp/godot
+          curl -fL --retry 3 --connect-timeout 30 -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${GODOT_BINARY}.zip"
+          unzip -o godot.zip
+          install -m 0755 "${GODOT_BINARY}" /usr/local/bin/godot
+          godot --version
+
+      - name: Install export templates
+        run: |
+          mkdir -p /tmp/tpl
+          curl -fL --retry 3 --connect-timeout 30 -o /tmp/tpl/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          unzip -q -o /tmp/tpl/templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates "$HOME/.local/share/godot/export_templates/$(echo "${GODOT_VERSION}" | tr '-' '.')"
+          ls "$HOME/.local/share/godot/export_templates/$(echo "${GODOT_VERSION}" | tr '-' '.')"
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Headless smoke test
+        env:
+          KNIGHT_AUTOTEST: "1"
+        run: |
+          set -o pipefail
+          timeout 150 godot --headless --audio-driver Dummy --path . 2>&1 | tee /tmp/smoke.log
+          code=$?
+          echo "exit code: $code"
+          if [ "$code" != "0" ]; then
+            echo "Smoke test FAILED: game exited with $code"
+            exit 1
+          fi
+          if ! grep -q "AUTOTEST_DONE" /tmp/smoke.log; then
+            echo "Smoke test FAILED: autotest did not finish"
+            exit 1
+          fi
+          echo "---- script errors ----"
+          if grep -nE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index" /tmp/smoke.log; then
+            echo "Smoke test FAILED: script errors found"
+            exit 1
+          fi
+          echo "Smoke test OK"
+
+      - name: Export Windows build
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Windows Desktop" "$PWD/build/knight.zip"
+          ls -la build
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: knight-windows
+          path: build/knight.zip
+          if-no-files-found: error
+          retention-days: 30
