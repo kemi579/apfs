@@ -21,6 +21,8 @@ var _swing: float = 0.0
 var _death_timer: float = 0.0
 var _fading: bool = false
 var _bob: float = 0.0
+var _body_mat: StandardMaterial3D = null
+var _body_base: Color = Color(1, 1, 1)
 
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
@@ -64,8 +66,8 @@ func _tick_physics(_delta: float) -> void:
 func _tick(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = max(0.0, _flash - delta)
-		if parts.has("body"):
-			parts["body"].modulate = Color(1, 0.35, 0.35) if _flash > 0.0 else Color(1, 1, 1)
+		if _body_mat != null:
+			_body_mat.albedo_color = Color(1, 0.35, 0.35) if _flash > 0.0 else _body_base
 	if _swing > 0.0 and parts.has("swing"):
 		_swing = max(0.0, _swing - delta)
 		var p := 1.0 - (_swing / 0.32)
@@ -92,6 +94,8 @@ func _apply_visual(opts: Dictionary) -> void:
 	body.mesh.height = 1.15
 	body.position.y = 0.95
 	root.add_child(body)
+	_body_mat = body.material_override as StandardMaterial3D
+	_body_base = body_color
 
 	var head := _make_mesh(SphereMesh.new(), accent)
 	head.mesh.radius = 0.3

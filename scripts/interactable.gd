@@ -57,14 +57,14 @@ func _mat(color: Color, emissive: bool = false) -> StandardMaterial3D:
 		m.emission = color
 	return m
 
-func _box(size: Vector3, color: Color, pos: Vector3, emissive: bool = false) -> MeshInstance3D:
+func _box(size: Vector3, color: Color, pos: Vector3, emissive: bool = false, parent: Node = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = _mat(color, emissive)
 	mi.position = pos
-	add_child(mi)
+	(parent if parent != null else self).add_child(mi)
 	return mi
 
 func _cyl(top: float, bottom: float, height: float, color: Color, pos: Vector3) -> MeshInstance3D:
@@ -110,8 +110,8 @@ func _build() -> void:
 			_spin = Node3D.new()
 			_spin.set_meta("base_y", 1.45)
 			_spin.position = Vector3(0, 1.45, 0)
-			var blade := _box(Vector3(0.12, 1.1, 0.12), Color(0.9, 0.95, 1.0), Vector3(0, 0.35, 0), true)
-			_spin.add_child(blade)
+			add_child(_spin)
+			var blade := _box(Vector3(0.12, 1.1, 0.12), Color(0.9, 0.95, 1.0), Vector3(0, 0.0, 0), true, _spin)
 			_collision(BoxShape3D.new(), Vector3(1.2, 1.0, 1.2), Vector3(0, 0.5, 0))
 		"note":
 			_cyl(0.06, 0.08, 1.1, Color(0.4, 0.3, 0.2), Vector3(0, 0.55, 0))

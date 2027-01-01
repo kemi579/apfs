@@ -331,7 +331,7 @@ func open_gate(gate_id: String) -> void:
 func on_villager_recruited(npc) -> void:
 	var ally := AllyScript.new()
 	ally.setup({"name": npc.npc_name, "npc_id": npc.npc_id, "formation": Game.allies.size()})
-	ally.global_position = npc.global_position
+	ally.position = npc.global_position
 	add_child(ally)
 	Game.add_ally(ally)
 	Sfx.play("quest")
