@@ -50,7 +50,23 @@ jobs:
           ls "$HOME/.local/share/godot/export_templates/$(echo "${GODOT_VERSION}" | tr '-' '.')"
 
       - name: Import project
-        run: godot --headless --path . --import
+        run: |
+          set +e
+          godot --headless --path . --import
+          echo "import exit: $?"
+          if [ ! -f .godot/global_script_class_cache.cfg ]; then
+            echo "class cache missing -> editor boot fallback"
+            godot --headless --editor --path . --quit-after 20
+          fi
+          echo "---- class cache ----"
+          if [ -f .godot/global_script_class_cache.cfg ]; then
+            wc -l .godot/global_script_class_cache.cfg
+            grep -o '"[^"]*"' .godot/global_script_class_cache.cfg | sort -u | tr '\n' ' '
+            echo ""
+            grep -q '"Entity"' .godot/global_script_class_cache.cfg && echo "Entity: OK" || echo "Entity: MISSING"
+          else
+            echo "global_script_class_cache.cfg still missing!"
+          fi
 
       - name: Headless smoke test
         env:
@@ -72,10 +88,7 @@ jobs:
           grep -q "AUTOTEST_DONE" /tmp/smoke.log || { echo "FAILED: no AUTOTEST_DONE"; status=1; }
           grep -qE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index" /tmp/smoke.log && { echo "FAILED: script errors found"; status=1; }
           if [ "$status" != "0" ]; then
-            n=0
-            while IFS= read -r line && [ "$n" -lt 9 ]; do echo "::error title=smoke tail::${line:0:480}"; n=$((n+1)); done < <(tail -9 /tmp/smoke.log)
-            m=0
-            while IFS= read -r line && [ "$m" -lt 9 ]; do echo "::warning title=smoke error::${line:0:480}"; m=$((m+1)); done < <(grep -E "SCRIPT ERROR|ERROR:" /tmp/smoke.log)
+            python3 .github/scripts/smoke_annotations.py || true
           fi
           exit $status
       - name: Upload smoke log
