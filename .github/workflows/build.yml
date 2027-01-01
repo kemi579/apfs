@@ -56,24 +56,41 @@ jobs:
         env:
           KNIGHT_AUTOTEST: "1"
         run: |
-          set -o pipefail
-          timeout 150 godot --headless --audio-driver Dummy --path . 2>&1 | tee /tmp/smoke.log
+          timeout 150 godot --headless --audio-driver Dummy --path . -- ++autotest > /tmp/smoke.log 2>&1
           code=$?
-          echo "exit code: $code"
+          echo "godot exit code: $code"
+          echo "---- AUTOTEST progress ----"
+          grep -E "AUTOTEST" /tmp/smoke.log || true
+          echo "---- script errors ----"
+          grep -nE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index|USER ERROR" /tmp/smoke.log || true
+          echo "---- tail ----"
+          tail -20 /tmp/smoke.log || true
+          cp /tmp/smoke.log ./smoke.log || true
+          status=0
           if [ "$code" != "0" ]; then
             echo "Smoke test FAILED: game exited with $code"
-            exit 1
+            status=1
           fi
           if ! grep -q "AUTOTEST_DONE" /tmp/smoke.log; then
             echo "Smoke test FAILED: autotest did not finish"
-            exit 1
+            status=1
           fi
-          echo "---- script errors ----"
-          if grep -nE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index" /tmp/smoke.log; then
+          if grep -qE "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index" /tmp/smoke.log; then
             echo "Smoke test FAILED: script errors found"
-            exit 1
+            status=1
           fi
-          echo "Smoke test OK"
+          if [ "$status" != "0" ]; then
+            grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid get index|ERROR:" /tmp/smoke.log | head -10 | while IFS= read -r line; do echo "::error title=Godot smoke::${line:0:480}"; done || true
+            grep -E "AUTOTEST" /tmp/smoke.log | head -10 | while IFS= read -r line; do echo "::warning title=Autotest progress::${line:0:400}"; done || true
+          fi
+          exit $status
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-log
+          path: smoke.log
+          if-no-files-found: ignore
 
       - name: Export Windows build
         run: |

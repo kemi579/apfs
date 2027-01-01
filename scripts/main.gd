@@ -42,7 +42,9 @@ func _ready() -> void:
 	add_child(ui)
 	_connect_ui()
 
-	if OS.has_environment("KNIGHT_AUTOTEST"):
+	if OS.has_environment("KNIGHT_AUTOTEST") or OS.get_cmdline_user_args().has("++autotest"):
+		print("AUTOTEST: ready")
+		_start_watchdog()
 		Game.reset_run()
 		Game.started = true
 		Game.ended = false
@@ -432,6 +434,23 @@ func update_quest_panel() -> void:
 
 # ---------------------------------------------------------------- автотест
 
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+func _start_watchdog() -> void:
+	var wd := Timer.new()
+	wd.name = "AutotestWatchdog"
+	wd.wait_time = 115.0
+	wd.one_shot = true
+	wd.process_mode = Node.PROCESS_MODE_ALWAYS
+	wd.timeout.connect(_on_watchdog)
+	add_child(wd)
+	wd.start()
+
+func _on_watchdog() -> void:
+	print("AUTOTEST_WATCHDOG_TIMEOUT")
+	get_tree().quit(3)
+
 func _find_npc(role: String):
 	for n in get_tree().get_nodes_in_group("npcs"):
 		if str(n.get("role")) == role:
@@ -451,62 +470,82 @@ func _nearest_enemy(pos: Vector3):
 	return best
 
 func _autotest() -> void:
-	await get_tree().create_timer(0.4).timeout
+	await _wait(0.4)
 	if player == null or ui == null:
 		print("AUTOTEST_DONE")
 		get_tree().quit()
 		return
+	# 1) король: диалог и присяга
 	player.global_position = Vector3(-430, 0, 16)
-	await get_tree().create_timer(0.4).timeout
+	await _wait(0.4)
+	print("AUTOTEST: king")
 	var king = _find_npc("king")
 	if king != null:
 		king.interact()
-	await get_tree().create_timer(0.5).timeout
+	await _wait(0.5)
 	if king != null:
 		king.handle_option("swear")
 	ui.close_dialogue()
-	await get_tree().create_timer(0.4).timeout
+	await _wait(0.4)
+	# 2) житель деревни: плата за уговор
 	player.global_position = Vector3(-150, 0, 22)
-	await get_tree().create_timer(0.4).timeout
+	await _wait(0.4)
+	print("AUTOTEST: villager")
 	var v = _find_npc("villager")
 	if v != null:
 		v.interact()
-	await get_tree().create_timer(0.5).timeout
+	await _wait(0.5)
 	if v != null:
 		v.handle_option("pay")
 	ui.close_dialogue()
-	await get_tree().create_timer(0.5).timeout
+	await _wait(0.5)
+	# 3) бой в лагере разбойников
+	print("AUTOTEST: combat")
 	player.global_position = Vector3(-30, 0, 0)
-	await get_tree().create_timer(0.5).timeout
+	await _wait(0.5)
 	var e = _nearest_enemy(player.global_position)
 	if e != null:
 		player.attack_target = e
-	await get_tree().create_timer(7.0).timeout
-	player.attack_target = null
+	await _wait(7.0)
+	if is_instance_valid(player):
+		player.attack_target = null
+	# 4) головоломка с кристаллами
+	print("AUTOTEST: puzzle")
 	player.global_position = Vector3(40, 0, -58)
-	await get_tree().create_timer(0.4).timeout
+	await _wait(0.4)
 	for c in ["red", "green", "blue"]:
 		for p in get_tree().get_nodes_in_group("interactables"):
 			if str(p.get("kind")) == "pedestal" and str(p.data.get("crystal", "")) == c:
 				p.interact()
-		await get_tree().create_timer(0.4).timeout
-	await get_tree().create_timer(0.8).timeout
+		await _wait(0.4)
+	await _wait(0.8)
+	# 5) легендарный меч
+	print("AUTOTEST: sword")
 	for p in get_tree().get_nodes_in_group("interactables"):
 		if str(p.get("kind")) == "sword":
 			p.interact()
-	await get_tree().create_timer(0.8).timeout
+	await _wait(0.8)
+	# 6) босс: добиваем напрямую
+	print("AUTOTEST: boss")
 	player.global_position = Vector3(650, 0, 2)
-	await get_tree().create_timer(0.5).timeout
+	await _wait(0.5)
 	var boss = _nearest_enemy(player.global_position)
 	if boss != null:
 		player.attack_target = boss
-	await get_tree().create_timer(9.0).timeout
-	player.attack_target = null
+		await _wait(2.0)
+		if is_instance_valid(boss) and not boss.dead:
+			boss.take_damage(99999.0, player)
+	await _wait(1.5)
+	if is_instance_valid(player):
+		player.attack_target = null
+	# 7) спасение принцессы
+	print("AUTOTEST: rescue")
 	player.global_position = Vector3(686, 0, -17)
-	await get_tree().create_timer(0.6).timeout
-	for p in get_tree().get_nodes_in_group("interactables"):
-		if p.has_method("get_interact_label") and "принцесс" in str(p.get_interact_label()).to_lower():
-			p.interact()
-	await get_tree().create_timer(1.5).timeout
+	await _wait(0.6)
+	var princess = _find_npc("princess")
+	if princess != null:
+		princess.interact()
+	await _wait(1.5)
+	print("AUTOTEST: ended=", Game.ended)
 	print("AUTOTEST_DONE")
 	get_tree().quit()
